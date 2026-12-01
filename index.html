@@ -1,0 +1,553 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#0b0d0b" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="description" content="caixa — monte mundos 3D no navegador com modelos importados, clima, hora do dia e salas multiplayer para jogar com amigos." />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <title>caixa — estúdio de mundos 3D e salas</title>
+  </head>
+  <body>
+    <canvas id="viewport" aria-label="Mundo 3D"></canvas>
+    <div class="vignette" aria-hidden="true"></div>
+
+    <div class="boot" id="boot" aria-hidden="true">
+      <span class="boot-logo ico" data-icon="logo" data-icon-size="54"></span>
+      <span class="boot-word">caixa</span>
+      <span class="boot-sub">abrindo o caixa</span>
+    </div>
+
+    <header class="topbar" role="banner">
+      <div class="brand" aria-label="caixa, estúdio de mundos 3D">
+        <span class="brand-mark ico" data-icon="logo" data-icon-size="22"></span>
+        <span class="brand-word">caixa</span>
+        <span class="brand-sub">estúdio de mundos</span>
+      </div>
+
+      <div class="world-meta">
+        <input
+          id="world-title"
+          class="world-title"
+          value="meu mundo"
+          maxlength="48"
+          spellcheck="false"
+          autocomplete="off"
+          aria-label="Nome do mundo"
+        />
+        <span class="save-state" id="save-state"><span class="dot"></span><span id="save-label">salvo</span></span>
+      </div>
+
+      <nav class="top-actions" aria-label="Ações do mundo">
+        <button class="icon-btn mobile-only" id="btn-scene-toggle" title="Cena" aria-label="Abrir cena">
+          <span class="ico" data-icon="cube"></span>
+        </button>
+        <button class="icon-btn mobile-only" id="btn-env-toggle" title="Ambiente" aria-label="Abrir ambiente">
+          <span class="ico" data-icon="sun"></span>
+        </button>
+
+        <button class="btn primary" id="btn-import" title="Importar modelo, texturas ou .zip">
+          <span class="ico" data-icon="upload"></span>
+          <span class="btn-label">importar modelo</span>
+        </button>
+
+        <div class="menu-wrap">
+          <button class="btn" id="btn-add" aria-haspopup="menu" aria-expanded="false">
+            <span class="ico" data-icon="plus"></span>
+            <span class="btn-label">adicionar</span>
+            <span class="ico chevron" data-icon="chevron" data-icon-size="14"></span>
+          </button>
+          <div class="dropdown" id="add-menu" role="menu" hidden>
+            <button type="button" role="menuitem" data-shape="box">
+              <span class="ico" data-icon="cube"></span><span>Cubo</span>
+            </button>
+            <button type="button" role="menuitem" data-shape="sphere">
+              <span class="ico" data-icon="sphere"></span><span>Esfera</span>
+            </button>
+            <button type="button" role="menuitem" data-shape="cylinder">
+              <span class="ico" data-icon="cylinder"></span><span>Cilindro</span>
+            </button>
+            <button type="button" role="menuitem" data-shape="plane">
+              <span class="ico" data-icon="plane"></span><span>Placa</span>
+            </button>
+          </div>
+        </div>
+
+        <span class="top-sep hide-sm"></span>
+        <button class="icon-btn hide-sm" id="btn-undo" title="Desfazer (Ctrl+Z)" aria-label="Desfazer" disabled>
+          <span class="ico" data-icon="undo"></span>
+        </button>
+        <button class="icon-btn hide-sm" id="btn-redo" title="Refazer (Ctrl+Shift+Z)" aria-label="Refazer" disabled>
+          <span class="ico" data-icon="redo"></span>
+        </button>
+
+        <div class="menu-wrap">
+          <button class="icon-btn" id="btn-more" aria-haspopup="menu" aria-expanded="false" title="Mais opções" aria-label="Mais opções">
+            <span class="ico" data-icon="more"></span>
+          </button>
+          <div class="dropdown align-right" id="more-menu" role="menu" hidden>
+            <button type="button" role="menuitem" data-action="new">
+              <span class="ico" data-icon="filePlus"></span><span>Novo mundo</span>
+            </button>
+            <button type="button" role="menuitem" data-action="save">
+              <span class="ico" data-icon="save"></span><span>Salvar agora</span>
+            </button>
+            <button type="button" role="menuitem" data-action="export">
+              <span class="ico" data-icon="download"></span><span>Exportar cena…</span>
+            </button>
+            <button type="button" role="menuitem" data-action="import-scene">
+              <span class="ico" data-icon="folder"></span><span>Abrir cena…</span>
+            </button>
+            <div class="dropdown-sep"></div>
+            <button type="button" role="menuitem" data-action="help">
+              <span class="ico" data-icon="help"></span><span>Atalhos e formatos</span>
+            </button>
+          </div>
+        </div>
+      </nav>
+    </header>
+
+    <aside class="panel scene-panel" id="scene-panel" aria-label="Objetos da cena">
+      <div class="panel-head">
+        <div class="heading">
+          <span class="eyebrow">mundo</span>
+          <h2>Cena</h2>
+        </div>
+        <span class="count" id="scene-count">vazia</span>
+        <button class="icon-btn tiny ghost mobile-only" data-close="scene" aria-label="Fechar cena">
+          <span class="ico" data-icon="close"></span>
+        </button>
+      </div>
+
+      <div class="object-list" id="object-list" hidden></div>
+
+      <div class="empty-state" id="empty-state">
+        <div class="empty-icon"><span class="ico" data-icon="cube" data-icon-size="24"></span></div>
+        <strong>A caixa está vazia.</strong>
+        <p>Arraste o modelo e as texturas juntos — ou coloque uma forma para começar a montar.</p>
+        <button class="btn small" id="empty-import">
+          <span class="ico" data-icon="upload" data-icon-size="15"></span>
+          <span>importar modelo</span>
+        </button>
+        <span class="empty-formats">GLB · glTF · OBJ · FBX · ZIP com texturas</span>
+      </div>
+
+      <div class="inspector" id="inspector" hidden>
+        <div class="inspector-head">
+          <span class="eyebrow" id="sel-kind">objeto</span>
+          <div class="inspector-actions">
+            <button class="icon-btn tiny" id="sel-focus" title="Focar (F)" aria-label="Focar objeto">
+              <span class="ico" data-icon="focus" data-icon-size="15"></span>
+            </button>
+            <button class="icon-btn tiny" id="sel-duplicate" title="Duplicar (Ctrl+D)" aria-label="Duplicar objeto">
+              <span class="ico" data-icon="copy" data-icon-size="15"></span>
+            </button>
+            <button class="icon-btn tiny danger" id="sel-delete" title="Excluir (Del)" aria-label="Excluir objeto">
+              <span class="ico" data-icon="trash" data-icon-size="15"></span>
+            </button>
+          </div>
+        </div>
+        <input class="name-input" id="sel-name" maxlength="60" spellcheck="false" autocomplete="off" aria-label="Nome do objeto" />
+        <div class="fields">
+          <div class="field-row">
+            <span>posição</span>
+            <label>X<input id="pos-x" data-field="position" data-axis="0" type="number" step="0.1" inputmode="decimal" /></label>
+            <label>Y<input id="pos-y" data-field="position" data-axis="1" type="number" step="0.1" inputmode="decimal" /></label>
+            <label>Z<input id="pos-z" data-field="position" data-axis="2" type="number" step="0.1" inputmode="decimal" /></label>
+          </div>
+          <div class="field-row">
+            <span>rotação</span>
+            <label>X<input id="rot-x" data-field="rotation" data-axis="0" type="number" step="1" inputmode="decimal" /></label>
+            <label>Y<input id="rot-y" data-field="rotation" data-axis="1" type="number" step="1" inputmode="decimal" /></label>
+            <label>Z<input id="rot-z" data-field="rotation" data-axis="2" type="number" step="1" inputmode="decimal" /></label>
+          </div>
+          <div class="field-row">
+            <span>escala</span>
+            <label>X<input id="scl-x" data-field="scale" data-axis="0" type="number" step="0.1" inputmode="decimal" /></label>
+            <label>Y<input id="scl-y" data-field="scale" data-axis="1" type="number" step="0.1" inputmode="decimal" /></label>
+            <label>Z<input id="scl-z" data-field="scale" data-axis="2" type="number" step="0.1" inputmode="decimal" /></label>
+          </div>
+        </div>
+        <div class="color-row" id="color-row" hidden>
+          <span>cor</span>
+          <div class="swatches" id="swatches"></div>
+        </div>
+      </div>
+    </aside>
+
+    <aside class="panel env-panel" id="env-panel" aria-label="Ambiente">
+      <div class="panel-head">
+        <div class="heading">
+          <span class="eyebrow">atmosfera</span>
+          <h2>Ambiente</h2>
+        </div>
+        <button class="icon-btn tiny ghost mobile-only" data-close="env" aria-label="Fechar ambiente">
+          <span class="ico" data-icon="close"></span>
+        </button>
+      </div>
+
+      <section class="clock-section">
+        <div class="clock-row">
+          <div class="clock-time" id="clock-time">17:21</div>
+          <div class="clock-meta">
+            <span id="clock-period">entardecer</span>
+            <small>hora local</small>
+          </div>
+        </div>
+        <input
+          id="time-slider"
+          class="time-slider"
+          type="range"
+          min="0"
+          max="24"
+          step="0.05"
+          value="17.35"
+          aria-label="Hora do dia"
+        />
+        <div class="time-scale"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div>
+        <div class="time-presets" id="time-presets">
+          <button type="button" data-time="6.4">amanhecer</button>
+          <button type="button" data-time="12.5">meio-dia</button>
+          <button type="button" data-time="17.6">entardecer</button>
+          <button type="button" data-time="22">noite</button>
+        </div>
+      </section>
+
+      <section class="section">
+        <div class="section-head">
+          <h2>Clima</h2>
+          <span class="muted" id="weather-label">limpo</span>
+        </div>
+        <div class="weather-grid" id="weather-grid"></div>
+      </section>
+
+      <section class="section">
+        <div class="section-head"><h2>Exibição</h2></div>
+        <label class="toggle-row">
+          <span><span class="ico" data-icon="grid" data-icon-size="15"></span>Grade</span>
+          <input type="checkbox" id="toggle-grid" checked />
+          <span class="switch"></span>
+        </label>
+        <label class="toggle-row">
+          <span><span class="ico" data-icon="sun" data-icon-size="15"></span>Sombras</span>
+          <input type="checkbox" id="toggle-shadows" checked />
+          <span class="switch"></span>
+        </label>
+        <label class="toggle-row">
+          <span><span class="ico" data-icon="layers" data-icon-size="15"></span>Colisões</span>
+          <input type="checkbox" id="toggle-collision" />
+          <span class="switch"></span>
+        </label>
+        <div class="collision-tools" id="collision-tools" hidden>
+          <button type="button" class="btn small" id="btn-cut-collision">
+            abrir passagem
+          </button>
+          <button type="button" class="icon-btn tiny danger" id="btn-clear-cuts" title="Limpar cortes de colisão" aria-label="Limpar cortes de colisão">
+            <span class="ico" data-icon="trash" data-icon-size="14"></span>
+          </button>
+          <label class="toggle-row collision-texture">
+            <span>colisão só onde tem textura</span>
+            <input type="checkbox" id="toggle-textured-collision" />
+            <span class="switch"></span>
+          </label>
+        </div>
+        <p class="collision-debug-note" id="collision-debug-note" hidden></p>
+      </section>
+
+      <footer class="env-footer">
+        <span class="fps"><span class="live-dot"></span><span id="fps">60 fps</span></span>
+        <span class="hint-inline">W E R · transformar</span>
+      </footer>
+    </aside>
+
+    <div class="toolbar" id="toolbar" role="toolbar" aria-label="Ferramentas">
+      <div class="tool-group" role="group" aria-label="Modo de transformação">
+        <button type="button" class="tool mode active" data-mode="translate" title="Mover (W)">
+          <span class="ico" data-icon="move" data-icon-size="17"></span><span>mover</span>
+        </button>
+        <button type="button" class="tool mode" data-mode="rotate" title="Girar (E)">
+          <span class="ico" data-icon="rotate" data-icon-size="17"></span><span>girar</span>
+        </button>
+        <button type="button" class="tool mode" data-mode="scale" title="Escalar (R)">
+          <span class="ico" data-icon="scale" data-icon-size="17"></span><span>escalar</span>
+        </button>
+      </div>
+      <span class="tool-sep"></span>
+      <button type="button" class="tool" id="btn-ped-camera" title="Controlar o ped">
+        <span class="ico" data-icon="gamepad" data-icon-size="17"></span><span id="ped-camera-label">controlar ped</span>
+      </button>
+      <button type="button" class="tool" id="btn-ground-tool" title="Pintura do chão">
+        <span class="ico" data-icon="plane" data-icon-size="17"></span><span>chão</span>
+      </button>
+      <span class="tool-sep"></span>
+      <button type="button" class="tool" id="btn-snap" aria-pressed="false" title="Ímã (G)">
+        <span class="ico" data-icon="magnet" data-icon-size="17"></span><span>ímã</span>
+      </button>
+      <span class="tool-sep"></span>
+      <button type="button" class="tool" id="btn-frame" title="Enquadrar mundo (H)" aria-label="Enquadrar mundo">
+        <span class="ico" data-icon="home" data-icon-size="17"></span>
+      </button>
+      <button type="button" class="tool" id="btn-focus" title="Focar (F)" aria-label="Focar objeto" disabled>
+        <span class="ico" data-icon="focus" data-icon-size="17"></span>
+      </button>
+      <button type="button" class="tool" id="btn-duplicate" title="Duplicar (Ctrl+D)" aria-label="Duplicar objeto" disabled>
+        <span class="ico" data-icon="copy" data-icon-size="17"></span>
+      </button>
+      <button type="button" class="tool danger" id="btn-delete" title="Excluir (Del)" aria-label="Excluir objeto" disabled>
+        <span class="ico" data-icon="trash" data-icon-size="17"></span>
+      </button>
+    </div>
+
+    <div class="play-hud" id="play-hud" hidden>
+      <div class="play-top">
+        <div class="room-pill">
+          <span class="live-dot"></span>
+          <span class="room-label">sala</span>
+          <strong id="play-room-code">----</strong>
+          <button type="button" class="icon-btn tiny" id="btn-copy-room" title="Copiar link da sala" aria-label="Copiar link da sala">
+            <span class="ico" data-icon="copy" data-icon-size="14"></span>
+          </button>
+          <span class="room-role" id="play-role">anfitrião</span>
+        </div>
+        <div class="play-meta">
+          <span class="play-latency" id="play-latency">—</span>
+          <button type="button" class="btn small play-leave" id="btn-leave-room">
+            <span class="ico" data-icon="close" data-icon-size="14"></span>sair
+          </button>
+        </div>
+      </div>
+
+      <aside class="play-players-panel">
+        <div class="play-panel-head">
+          <span class="eyebrow">na sala</span>
+          <span id="play-player-count">1 jogador</span>
+        </div>
+        <div class="play-players" id="play-players"></div>
+      </aside>
+
+      <div class="play-hint" id="play-hint">
+        <span class="kbd">W A S D</span> andar
+        <span class="dot">·</span>
+        <span class="kbd">shift</span> correr
+        <span class="dot">·</span>
+        <span class="kbd">espaço</span> pular
+        <span class="dot">·</span>
+        <span class="kbd">arrastar</span> olhar
+        <span class="dot">·</span>
+        <span class="kbd">scroll</span> zoom
+      </div>
+
+      <div class="touch-ui" id="touch-ui">
+        <div class="touch-stick" id="touch-stick" aria-hidden="true">
+          <span class="touch-thumb" id="touch-thumb"></span>
+        </div>
+        <button type="button" class="touch-jump" id="touch-jump" aria-label="Pular">pular</button>
+      </div>
+    </div>
+
+    <div class="ground-panel" id="ground-panel" hidden>
+      <div class="ground-panel-head">
+        <span class="eyebrow">pintura do chão</span>
+        <button type="button" class="icon-btn tiny ghost" id="btn-close-ground" aria-label="Fechar pintura do chão">
+          <span class="ico" data-icon="close" data-icon-size="14"></span>
+        </button>
+      </div>
+      <div class="ground-area-row">
+        <span>terreno do mundo</span>
+        <button type="button" class="btn small" id="btn-ground-world">aplicar no mundo todo</button>
+      </div>
+      <div class="ground-brushes" id="ground-brushes"></div>
+      <div class="ground-panel-row">
+        <span>formato</span>
+        <div class="ground-shapes" id="ground-shapes"></div>
+      </div>
+      <label class="ground-size-row">
+        <span>tamanho <strong id="ground-size-value">3.0</strong></span>
+        <input type="range" id="ground-size" min="0.5" max="10" step="0.1" value="3" />
+      </label>
+      <label class="ground-size-row">
+        <span>maciez <strong id="ground-softness-value">35%</strong></span>
+        <input type="range" id="ground-softness" min="0" max="100" step="1" value="35" />
+      </label>
+      <div class="ground-panel-actions">
+        <button type="button" class="btn small" id="btn-ground-undo">desfazer</button>
+        <button type="button" class="btn small danger" id="btn-ground-clear">limpar</button>
+      </div>
+      <p class="ground-panel-hint">arraste no chão para pintar · botão direito orbita · scroll zoom</p>
+    </div>
+
+    <div class="room-bar" id="room-bar" hidden>
+      <div class="room-bar-left">
+        <div class="room-pill">
+          <span class="live-dot"></span>
+          <span class="room-label">sala</span>
+          <strong id="room-bar-code">----</strong>
+          <button type="button" class="icon-btn tiny" id="btn-room-copy" title="Copiar link da sala" aria-label="Copiar link da sala">
+            <span class="ico" data-icon="copy" data-icon-size="14"></span>
+          </button>
+        </div>
+        <button type="button" class="room-players-toggle" id="btn-room-players" aria-expanded="false">
+          <span class="ico" data-icon="users" data-icon-size="15"></span>
+          <span id="room-bar-count">1 na sala</span>
+          <span class="ico chevron" data-icon="chevron" data-icon-size="12"></span>
+        </button>
+        <div class="room-bar-players" id="room-bar-players" hidden></div>
+      </div>
+      <div class="room-bar-actions">
+        <span class="room-bar-hint">monte o mundo · comece quando quiser</span>
+        <button type="button" class="btn primary small" id="btn-start-room">começar partida</button>
+        <button type="button" class="icon-btn tiny" id="btn-close-room" title="Fechar sala" aria-label="Fechar sala">
+          <span class="ico" data-icon="close" data-icon-size="15"></span>
+        </button>
+      </div>
+    </div>
+
+    <div class="waiting" id="waiting" hidden>
+      <div class="waiting-backdrop"></div>
+      <div class="waiting-card" role="dialog" aria-modal="true" aria-labelledby="waiting-title">
+        <div class="waiting-head">
+          <div>
+            <span class="eyebrow">sala <strong id="waiting-code">----</strong></span>
+            <h2 id="waiting-title">aguardando o admin…</h2>
+          </div>
+          <button type="button" class="icon-btn tiny" id="btn-waiting-copy" title="Copiar link da sala" aria-label="Copiar link da sala">
+            <span class="ico" data-icon="copy" data-icon-size="15"></span>
+          </button>
+        </div>
+        <p class="waiting-copy">
+          <strong id="waiting-admin">—</strong> está montando o mundo no editor.
+          A partida começa assim que o admin liberar.
+        </p>
+        <div class="waiting-pulse" aria-hidden="true"><span></span><span></span><span></span></div>
+
+        <div class="waiting-block">
+          <div class="section-head">
+            <h2>na sala</h2>
+            <span id="waiting-count">1 jogador</span>
+          </div>
+          <div class="waiting-players" id="waiting-players"></div>
+        </div>
+
+        <div class="waiting-foot">
+          <span>seu personagem: <strong id="waiting-ped">PNG</strong></span>
+          <button type="button" class="btn" id="btn-leave-waiting">sair da sala</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="lobby" id="lobby" hidden>
+      <div class="lobby-backdrop"></div>
+      <div class="lobby-card" id="lobby-card" role="dialog" aria-modal="true" aria-labelledby="lobby-title">
+        <header class="lobby-head">
+          <span class="eyebrow">caixa online</span>
+          <h2 id="lobby-title">entrar no mundo</h2>
+          <p>Coloque seu nick, envie o PNG do seu personagem e entre em uma sala. Ou crie a sua e vire o admin da partida.</p>
+        </header>
+
+        <div class="lobby-grid">
+          <section class="lobby-character">
+            <label class="lobby-field">
+              <span>seu nick</span>
+              <input id="lobby-name" maxlength="20" spellcheck="false" autocomplete="nickname" placeholder="seu nick" />
+            </label>
+
+            <div class="lobby-label-row">
+              <h3>sua foto de personagem</h3>
+              <span>PNG</span>
+            </div>
+            <div class="avatar-upload">
+              <div class="avatar-frame">
+                <img id="lobby-avatar-preview" alt="Prévia do personagem" hidden />
+                <span class="avatar-placeholder" id="lobby-avatar-placeholder">envie um png</span>
+              </div>
+              <div class="avatar-upload-actions">
+                <label class="btn small wide" for="lobby-avatar-file">escolher png</label>
+                <input type="file" id="lobby-avatar-file" accept="image/png,image/jpeg,image/webp" hidden />
+                <span class="avatar-upload-note">use uma imagem com fundo transparente; todos os peds têm a mesma altura</span>
+              </div>
+            </div>
+          </section>
+
+          <section class="lobby-room">
+            <div class="lobby-block">
+              <span class="eyebrow">admin</span>
+              <h3>criar uma sala</h3>
+              <p>Você vira o admin, cai no editor para montar o cenário e começa a partida quando quiser.</p>
+              <button type="button" class="btn primary wide" id="btn-create-room">
+                <span class="ico" data-icon="gamepad" data-icon-size="16"></span>
+                criar sala
+              </button>
+            </div>
+
+            <div class="lobby-divider"><span>ou</span></div>
+
+            <div class="lobby-block">
+              <span class="eyebrow">convidado</span>
+              <h3>entrar em uma sala</h3>
+              <p>Use o código de 4 caracteres compartilhado pelo admin.</p>
+              <div class="join-row">
+                <input id="room-code" maxlength="4" spellcheck="false" autocomplete="off" placeholder="CÓDIGO" aria-label="Código da sala" />
+                <button type="button" class="btn" id="btn-join-room">entrar</button>
+              </div>
+            </div>
+
+            <p class="lobby-error" id="lobby-error" role="alert"></p>
+            <p class="lobby-status" id="lobby-status"></p>
+          </section>
+        </div>
+
+        <footer class="lobby-foot">
+          <span class="lobby-server"><span class="live-dot"></span>servidor local · até 12 jogadores</span>
+          <span class="lobby-foot-note">o editor abre depois de criar a sala</span>
+        </footer>
+      </div>
+    </div>
+
+    <div class="hint" id="hint">
+      <span class="kbd">arrastar</span> orbitar
+      <span class="dot">·</span>
+      <span class="kbd">scroll</span> zoom
+      <span class="dot">·</span>
+      <span class="kbd">W</span><span class="kbd">E</span><span class="kbd">R</span> transformar
+    </div>
+
+    <div class="toasts" id="toasts" aria-live="polite" aria-atomic="false"></div>
+
+    <div class="drop-overlay" id="drop-overlay" hidden>
+      <div class="drop-card">
+        <span class="ico" data-icon="upload" data-icon-size="34"></span>
+        <strong>solte o modelo e as texturas</strong>
+        <span>FBX · OBJ · glTF · GLB · ZIP · PNG/JPG</span>
+      </div>
+    </div>
+
+    <div class="loading-overlay" id="loading-overlay" hidden>
+      <div class="loading-card">
+        <span class="spinner" aria-hidden="true"></span>
+        <div>
+          <strong id="loading-title">preparando o mundo</strong>
+          <span id="loading-detail">um instante…</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="modal" id="modal" hidden>
+      <div class="modal-backdrop" data-modal-cancel></div>
+      <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+        <h3 id="modal-title">título</h3>
+        <div class="modal-body" id="modal-body"></div>
+        <div class="modal-actions">
+          <button type="button" class="btn" id="modal-cancel">cancelar</button>
+          <button type="button" class="btn primary" id="modal-confirm">confirmar</button>
+        </div>
+      </div>
+    </div>
+
+    <input type="file" id="file-input" accept=".glb,.gltf,.obj,.stl,.fbx,.ply,.png,.jpg,.jpeg,.webp,.bmp,.bin,.mtl,.zip" multiple hidden />
+    <input type="file" id="scene-input" accept=".json,.caixa,application/json" hidden />
+
+    <noscript>O caixa precisa de JavaScript para renderizar o mundo.</noscript>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
